@@ -1,16 +1,23 @@
 import { cookies } from "next/headers";
-import { pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { sessions, users } from "@/db/schema";
 
 export const SESSION_COOKIE = "nearlink_session";
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
-const PASSWORD_HASH_ITERATIONS = 600000;
+const SCRYPT_COST = 32768;
+const SCRYPT_BLOCK_SIZE = 8;
+const SCRYPT_PARALLELIZATION = 1;
 
-function derivePasswordKey(password: string, salt: Uint8Array, iterations: number) {
+function derivePasswordKey(password: string, salt: Uint8Array) {
   return new Promise<Buffer>((resolve, reject) => {
-    pbkdf2(password, salt, iterations, 32, "sha256", (error, derivedKey) => {
+    scrypt(password, salt, 32, {
+      N: SCRYPT_COST,
+      r: SCRYPT_BLOCK_SIZE,
+      p: SCRYPT_PARALLELIZATION,
+      maxmem: 64 * 1024 * 1024,
+    }, (error, derivedKey) => {
       if (error) reject(error);
       else resolve(derivedKey);
     });
@@ -25,17 +32,22 @@ function toBase64Url(bytes: Uint8Array) {
 
 export async function hashPassword(password: string) {
   const salt = randomBytes(16);
-  const derivedKey = await derivePasswordKey(password, salt, PASSWORD_HASH_ITERATIONS);
-  return `pbkdf2-sha256$${PASSWORD_HASH_ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(derivedKey)}`;
+  const derivedKey = await derivePasswordKey(password, salt);
+  return `scrypt$${SCRYPT_COST}$${SCRYPT_BLOCK_SIZE}$${SCRYPT_PARALLELIZATION}$${toBase64Url(salt)}$${toBase64Url(derivedKey)}`;
 }
 
 export async function verifyPassword(password: string, stored: string) {
-  const [scheme, iterationsText, saltText, expected] = stored.split("$");
-  if (scheme !== "pbkdf2-sha256" || !iterationsText || !saltText || !expected) return false;
+  const [scheme, costText, blockSizeText, parallelizationText, saltText, expected] = stored.split("$");
+  if (
+    scheme !== "scrypt" ||
+    costText !== String(SCRYPT_COST) ||
+    blockSizeText !== String(SCRYPT_BLOCK_SIZE) ||
+    parallelizationText !== String(SCRYPT_PARALLELIZATION) ||
+    !saltText ||
+    !expected
+  ) return false;
   const decode = (value: string) => Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/") + "===".slice((value.length + 3) % 4)), (c) => c.charCodeAt(0));
-  const iterations = Number(iterationsText);
-  if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > PASSWORD_HASH_ITERATIONS) return false;
-  const actual = await derivePasswordKey(password, decode(saltText), iterations);
+  const actual = await derivePasswordKey(password, decode(saltText));
   const expectedBytes = Buffer.from(expected.replaceAll("-", "+").replaceAll("_", "/") + "===".slice((expected.length + 3) % 4), "base64");
   return actual.length === expectedBytes.length && timingSafeEqual(actual, expectedBytes);
 }
