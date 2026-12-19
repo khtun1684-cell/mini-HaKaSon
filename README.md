@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NearLink
 
-## Getting Started
+共通の趣味から近くの人とつながる、Next.js App Router + TypeScript のアプリです。Cloudflare Workers 上では OpenNext、データ保存に D1 + Drizzle ORM、プロフィール画像に R2 を使います。
 
-First, run the development server:
+## ローカル開発
 
 ```bash
+npm ci
+npm run db:migrate:local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`http://localhost:3000` を開き、新規登録して使います。ローカルDBは Wrangler の `.wrangler/state` 以下に作られます。デモ用ユーザーは本番・ローカルどちらにも自動投入しません。
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Cloudflare の初期設定
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Cloudflare にログイン後、D1 と画像用R2バケットを作成します。
 
-## Learn More
+```bash
+npx wrangler login
+npx wrangler d1 create nearlink-db
+npx wrangler r2 bucket create nearlink-profile-images
+```
 
-To learn more about Next.js, take a look at the following resources:
+D1作成時に表示されるUUIDを `wrangler.jsonc` の `d1_databases[0].database_id` に設定し、初回Migrationを適用します。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run db:migrate:remote
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`database_id` は公開IDで、API token等のSecretはリポジトリに置かず、Cloudflare/WranglerのログインまたはSecret管理を使います。ローカルの `.dev.vars` と `.env*` はGit対象外です。
 
-## Deploy on Vercel
+## Build と Deploy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm run cf:build
+npx wrangler deploy
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`cf:build` はNext.jsをCloudflare Workers用にビルドするだけです。`wrangler deploy` は生成済みWorkerをCloudflareへ送信・公開します。両方を一度に行う場合は `npm run cf:deploy` を使います。GitHub連携でCloudflareが自動デプロイする場合は、Cloudflare側でOpenNext用のビルド・デプロイ設定を使います。
+
+## 実装されている機能
+
+- セッションCookie認証、登録・ログイン・ログアウト
+- D1に保存するプロフィール、趣味、マッチング履歴、メッセージ、既読状態
+- 双方向いいねによるマッチ成立、共通趣味スコア
+- 位置情報への明示同意、座標の約1km単位丸め、概算距離だけの表示
+- R2への画像アップロード（PNG/JPEG/WebP、最大2MB）
+
+Cloudflare Workers の認証状態、D1のUUID、R2バケット作成を確認してからリモートMigrationとデプロイを行ってください。
+
+パスワードはランダムsalt付きPBKDF2-HMAC-SHA256（600,000回）で保存します。Workers FreeのHTTPリクエストはCPU時間が10msまでなので、Cloudflare上で認証がCPU制限に達する場合があります。その場合はハッシュ回数を下げず、Workers PaidのCPU枠または外部認証サービスを選んでください。

@@ -6,15 +6,37 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply nearlink-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply nearlink-db --remote"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
+    "@tailwindcss/postcss": "^4.3.5",
+    "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
-    "eslint-config-next": "16.5.3"
+    "eslint-config-next": "16.5.3",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.176.0"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20261216.1": true
   }
 }

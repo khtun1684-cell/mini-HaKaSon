@@ -15,6 +15,8 @@
 
 # next.js
 /.next/
+/.next-*/
+/.codex-tmp/
 /out/
 
 # production
@@ -32,6 +34,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+.dev.vars
+.wrangler/
+.open-next/
 
 # vercel
 .vercel
