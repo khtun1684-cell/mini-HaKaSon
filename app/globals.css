@@ -53,7 +53,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .location-display small { color: #a6a4b8; font-size: 9px; }
 .location-display strong { color: #4e4c65; font-size: 11px; }
 .location-display i { color: #a6a4b8; font-style: normal; }
-.top-avatar { width: 37px; height: 37px; display: grid; place-items: center; border: 2px solid #e6e1ff; border-radius: 50%; background: #eeeaff; color: var(--purple); font-weight: 700; cursor: pointer; }
+.top-avatar { width: 37px; height: 37px; display: grid; place-items: center; padding: 0; overflow: hidden; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.top-avatar .avatar { width: 37px; height: 37px; }
 .mobile-brand { display: none; }
 .main-scroll { min-height: 0; flex: 1; overflow-y: auto; }
 .home-content, .content-page { width: min(990px, 100%); margin: 0 auto; padding: 35px 42px 48px; }
