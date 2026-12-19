@@ -8,6 +8,13 @@
       "when": 1797659867388,
       "tag": "0000_windy_retro_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797665593701,
+      "tag": "0001_parallel_shooting_star",
+      "breakpoints": true
     }
   ]
 }

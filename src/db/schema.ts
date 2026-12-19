@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const createdAt = () => integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date());
@@ -8,6 +8,14 @@ export const users = sqliteTable("users", {
   id: id(), email: text("email").notNull(), passwordHash: text("password_hash").notNull(),
   createdAt: createdAt(), updatedAt: updatedAt(),
 }, (table) => [uniqueIndex("users_email_unique").on(table.email)]);
+
+export const profileImages = sqliteTable("profile_images", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: blob("data", { mode: "buffer" }).notNull(),
+  createdAt: createdAt(),
+}, (table) => [uniqueIndex("profile_images_user_unique").on(table.userId)]);
 
 export const profiles = sqliteTable("profiles", {
   id: id(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

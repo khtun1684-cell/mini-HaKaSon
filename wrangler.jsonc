@@ -13,8 +13,5 @@
       "database_id": "1f0ca2a0-4a19-4ef6-b559-419d3845d65f",
       "migrations_dir": "drizzle"
     }
-  ],
-  "r2_buckets": [
-    { "binding": "PROFILE_IMAGES", "bucket_name": "nearlink-profile-images" }
   ]
 }
