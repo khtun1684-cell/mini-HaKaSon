@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { sessions, users } from "@/db/schema";
@@ -6,7 +7,15 @@ import { sessions, users } from "@/db/schema";
 export const SESSION_COOKIE = "nearlink_session";
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const PASSWORD_HASH_ITERATIONS = 600000;
-const encoder = new TextEncoder();
+
+function derivePasswordKey(password: string, salt: Uint8Array, iterations: number) {
+  return new Promise<Buffer>((resolve, reject) => {
+    pbkdf2(password, salt, iterations, 32, "sha256", (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey);
+    });
+  });
+}
 
 function toBase64Url(bytes: Uint8Array) {
   let binary = "";
@@ -15,24 +24,25 @@ function toBase64Url(bytes: Uint8Array) {
 }
 
 export async function hashPassword(password: string) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PASSWORD_HASH_ITERATIONS }, key, 256);
-  return `pbkdf2-sha256$${PASSWORD_HASH_ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(new Uint8Array(bits))}`;
+  const salt = randomBytes(16);
+  const derivedKey = await derivePasswordKey(password, salt, PASSWORD_HASH_ITERATIONS);
+  return `pbkdf2-sha256$${PASSWORD_HASH_ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(derivedKey)}`;
 }
 
 export async function verifyPassword(password: string, stored: string) {
   const [scheme, iterationsText, saltText, expected] = stored.split("$");
   if (scheme !== "pbkdf2-sha256" || !iterationsText || !saltText || !expected) return false;
   const decode = (value: string) => Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/") + "===".slice((value.length + 3) % 4)), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: decode(saltText), iterations: Number(iterationsText) }, key, 256);
-  const actual = toBase64Url(new Uint8Array(bits));
-  return actual.length === expected.length && [...actual].reduce((diff, c, i) => diff | (c.charCodeAt(0) ^ expected.charCodeAt(i)), 0) === 0;
+  const iterations = Number(iterationsText);
+  if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > PASSWORD_HASH_ITERATIONS) return false;
+  const actual = await derivePasswordKey(password, decode(saltText), iterations);
+  const expectedBytes = Buffer.from(expected.replaceAll("-", "+").replaceAll("_", "/") + "===".slice((expected.length + 3) % 4), "base64");
+  return actual.length === expectedBytes.length && timingSafeEqual(actual, expectedBytes);
 }
 
 async function digest(value: string) {
-  return toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+  const { createHash } = await import("node:crypto");
+  return createHash("sha256").update(value).digest("base64url");
 }
 
 export async function createSession(userId: string) {
